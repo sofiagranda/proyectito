@@ -1,0 +1,74 @@
+1. Crear estructura del proyecto
+El comando mkdir -p crea carpetas anidadas de un solo golpe.
+
+Bash
+
+cd ~
+mkdir -p examen/cine/backend examen/cine/frontend examen/cine/movil examen/cine/docs
+tree examen
+2. Navegación y verificación
+Bash
+
+cd examen/cine
+pwd
+ls
+ls -la
+3. Crear archivos de evidencia
+Bash
+
+cd docs
+touch cine_comandos.txt evidencia.txt
+date >> evidencia.txt
+cat evidencia.txt
+4. Redirección de salida
+Bash
+
+who > evidencia.txt
+ls -la >> evidencia.txt
+cat evidencia.txt
+(Nota: El comando > sobrescribe el archivo con la info de who, y >> agrega el listado de archivos al final sin borrar lo anterior).
+
+5. Buscar palabra dentro de archivo (Grep)
+Copia y pega este bloque completo en tu terminal:
+
+Bash
+
+cat << EOF > cine_comandos.txt
+# Sistema Cine - Backend
+GET /api/movies/
+GET /api/reservations/
+POST /api/reservations/
+DELETE /api/reservations/20/
+INFO: reservation created successfully
+INFO: reservations service running
+WARN: reservations timeout detected
+EOF
+Para verificar y buscar:
+
+Bash
+
+cat cine_comandos.txt
+grep -n "reservations" cine_comandos.txt
+6. Localizar archivo
+Bash
+
+cd ../frontend
+touch README.md
+cd ..
+find . -name "README.md"
+7. Copiar y mover archivos
+Bash
+
+cd docs
+cp evidencia.txt evidencia_respaldo.txt
+mv evidencia_respaldo.txt ../backend/
+ls -la ../backend/
+8. Permisos y Sticky Bit
+El Sticky Bit (permiso 1777) asegura que solo el dueño de un archivo pueda borrarlo dentro de una carpeta compartida.
+
+Bash
+
+cd ~
+mkdir shared_cine
+chmod 1777 shared_cine
+ls -ld shared_cine

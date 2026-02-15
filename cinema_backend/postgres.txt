@@ -1,0 +1,109 @@
+Crear los indexes,views y trigger cuando 
+estes logueado con el usuario postgres
+
+CREATE USER vehiculos_user WITH PASSWORD 'admin123';
+CREATE DATABASE vehiculos_db OWNER vehiculos_user;
+
+\c vehiculos_db
+
+ALTER SCHEMA public OWNER TO vehiculos_user;
+GRANT ALL ON SCHEMA public TO vehiculos_user;
+GRANT CREATE ON SCHEMA public TO vehiculos_user;
+
+ALTER DEFAULT PRIVILEGES FOR USER vehiculos_user IN SCHEMA public
+GRANT ALL ON TABLES TO vehiculos_user;
+
+ALTER DEFAULT PRIVILEGES FOR USER vehiculos_user IN SCHEMA public
+GRANT ALL ON SEQUENCES TO vehiculos_user;
+
+ALTER DEFAULT PRIVILEGES FOR USER vehiculos_user IN SCHEMA public
+GRANT ALL ON FUNCTIONS TO vehiculos_user;
+
+
+CREATE INDEX idx_res_status ON cinema_reservation(status);
+
+CREATE VIEW vw_active_reservations AS 
+SELECT * FROM cinema_reservation 
+WHERE status IN ('RESERVED', 'CONFIRMED');
+
+CREATE OR REPLACE FUNCTION fn_check_seats_limit()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.seats <= 0 THEN
+        RAISE EXCEPTION 'Error: El número de asientos debe ser mayor a 0';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_validate_seats
+BEFORE INSERT OR UPDATE ON cinema_reservation
+FOR EACH ROW
+EXECUTE FUNCTION fn_check_seats_limit();
+
+
+EXPLAIN ANALYZE SELECT * FROM cinema_reservation WHERE status = 'RESERVED';
+
+
+Server [localhost]:
+Database [postgres]: cinema_db
+Port [5432]:
+Username [postgres]: backend_user
+Contraseña para usuario backend_user:
+psql (18.2)
+ADVERTENCIA: El código de página de la consola (850) difiere del código
+            de página de Windows (1252).
+            Los caracteres de 8 bits pueden funcionar incorrectamente.
+            Vea la página de referencia de psql «Notes for Windows users»
+            para obtener más detalles.
+Digite «help» para obtener ayuda.
+
+cinema_db=> EXPLAIN ANALYZE SELECT * FROM cinema_reservation WHERE status = 'RESERVED';
+                                                               QUERY PLAN                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using idx_res_status on cinema_reservation  (cost=0.14..8.16 rows=1 width=344) (actual time=0.023..0.024 rows=0.00 loops=1)
+   Index Cond: ((status)::text = 'RESERVED'::text)
+   Index Searches: 1
+   Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=98
+ Planning Time: 3.615 ms
+ Execution Time: 0.219 ms
+(8 filas)
+
+
+cinema_db=> INSERT INTO cinema_show (movie_title, room, price, available_seats) VALUES ('Prueba', 'Sala 1', 5.00, 100);
+INSERT 0 1
+cinema_db=> INSERT INTO cinema_reservation (show_id, customer_name, seats, status, created_at) VALUES (1, 'Juan Perez', 2, 'RESERVED', NOW());
+INSERT 0 1
+cinema_db=> INSERT INTO cinema_reservation (show_id, customer_name, seats, status, created_at) VALUES (1, 'Maria L.', 3, 'CANCELLED', NOW());
+INSERT 0 1
+cinema_db=> SELECT * FROM vw_active_reservations;
+ERROR:  permiso denegado a la vista vw_active_reservations
+cinema_db=> INSERT INTO cinema_reservation (show_id, customer_name, seats, status, created_at)
+cinema_db-> VALUES (1, 'Hacker', -5, 'RESERVED', NOW());
+ERROR:  Error: El número de asientos debe ser mayor a 0
+CONTEXTO:  función PL/pgSQL fn_check_seats_limit() en la línea 4 en RAISE
+cinema_db=> GRANT SELECT ON vw_active_reservations TO backend_user;
+ERROR:  permiso denegado a la tabla vw_active_reservations
+cinema_db=> GRANT SELECT ON cinema_show, cinema_reservation TO backend_user;
+GRANT
+cinema_db=> GRANT SELECT ON vw_active_reservations TO backend_user;
+ERROR:  permiso denegado a la tabla vw_active_reservations
+cinema_db=> \c cinema_db postgres
+Contraseña para usuario postgres:
+Ahora está conectado a la base de datos «cinema_db» con el usuario «postgres».
+cinema_db=# GRANT SELECT ON vw_active_reservations TO backend_user;
+GRANT
+cinema_db=# \c cinema_db backend_user
+Contraseña para usuario backend_user:
+falló la conexión al servidor en «localhost» (::1), puerto 5432: FATAL:  la autentificación password falló para el usuario «backend_user»
+Se ha mantenido la conexión anterior
+cinema_db=# SELECT * FROM vw_active_reservations;
+ id | customer_name | seats |  status  |          created_at           | show_id
+----+---------------+-------+----------+-------------------------------+---------
+  1 | Juan Perez    |     2 | RESERVED | 2026-02-14 18:28:45.600499-05 |       1
+(1 fila)
+
+
+cinema_db=#
